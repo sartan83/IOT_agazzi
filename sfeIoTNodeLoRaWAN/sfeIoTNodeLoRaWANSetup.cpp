@@ -152,3 +152,61 @@ bool sfeIoTNodeLoRaWAN::checkOnBoardFS(void)
     }
     return true;
 }
+
+//---------------------------------------------------------------------------
+// setupRadioTransports()
+//
+// Initializes and connects the configured radio transport(s) while enforcing
+// UART exclusivity when LoRaWAN and ZigBee share Serial1.
+void sfeIoTNodeLoRaWAN::setupRadioTransports(void)
+{
+#if FLX_ZIGBEE_ENABLED
+    bool wantLoRa = (_radioTransport == kAppTransportLoRaWAN || _radioTransport == kAppTransportBoth);
+    bool wantZigBee = (_radioTransport == kAppTransportZigBee || _radioTransport == kAppTransportBoth);
+
+    if (wantLoRa && wantZigBee && flxZigBeeDigi::sharesLoRaWANSerial())
+    {
+        flxLog_W(F("LoRaWAN and ZigBee share Serial1; runtime exclusivity enforced (using LoRaWAN). "
+                   "Compile with -DFLX_ZIGBEE_SERIAL=Serial2 for concurrent operation."));
+        wantZigBee = false;
+    }
+
+    if (wantLoRa)
+    {
+        if (!_loraWANConnection.connect())
+        {
+            flxLog_N(" - LoRaWAN connectivity not available");
+            _loraWANConnection.startReconnectMode();
+        }
+    }
+    else
+    {
+        _loraWANConnection.disconnect();
+    }
+
+    if (wantZigBee)
+    {
+        _zigbeeConnection.setEnabledState(true);
+        if (!_zigbeeConnection.connect())
+        {
+            flxLog_N(" - ZigBee connectivity not available");
+            _zigbeeConnection.startReconnectMode();
+        }
+    }
+    else
+    {
+        _zigbeeConnection.setEnabledState(false);
+        _zigbeeConnection.disconnect();
+    }
+
+    _loraWANLogger.setLoRaWAN(&_loraWANConnection);
+    _zigbeeLogger.setZigBee(&_zigbeeConnection);
+#else
+    if (!_loraWANConnection.connect())
+    {
+        flxLog_N(" - connectivity not available");
+        _loraWANConnection.startReconnectMode();
+    }
+    _loraWANLogger.setLoRaWAN(&_loraWANConnection);
+#endif
+}

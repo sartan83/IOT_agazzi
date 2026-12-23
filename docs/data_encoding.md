@@ -73,6 +73,16 @@ The general payload packing is as follows:
 
 * Flush the payload buffer - send any pending data to the LoRaWAN
 
+## ZigBee Payload Sizing
+
+When transmitting over the **ZigBee 3.0** transport (`flxZigBeeDigi` / `flxZigBeeLogger`), the firmware uses the **exact same Value Type tag + big-endian value encoding** described above so a single decoder handles both LoRaWAN and ZigBee packets without modification.
+
+The key differences on ZigBee are:
+
+* **Payload buffer size:** **84 bytes** (`kZigBeeBufferLen = 84`), matching the maximum RF payload supported by Digi XBee3 ZigBee 3.0 modules with AES-128 encryption enabled (`EE=1`).
+* **Exact-length flush:** `flushBuffer()` transmits only the `_currentOffset` bytes actually packed into the buffer (no trailing `0x00` padding bytes).
+* **Multi-sensor efficiency:** Up to 16 four-byte float readings (16 × 5 = 80 bytes) or a GNSS `Location` pair (1 tag + 8 bytes = 9 bytes) plus multiple scalar sensors fit inside a single ZigBee `0x10` Transmit Request frame.
+
 ## Sensor and Data Value Encodings
 
 The following table outlines the sensors and data encoding used by the IoT Node - LoRaWAN firmware:

@@ -419,6 +419,193 @@ class sfeNLCommands
         return true;
     }
 
+#if FLX_ZIGBEE_ENABLED
+    //---------------------------------------------------------------------
+    bool zigbeeStatus(sfeIoTNodeLoRaWAN *theApp)
+    {
+        if (!theApp)
+            return false;
+
+        flxLog_I("Radio Transport: '%s'", theApp->kRadioTransportNames[theApp->_radioTransport]);
+        flxLog_I("ZigBee Status: '%s' (AI=0x%02X: %s)",
+                 theApp->_zigbeeConnection.isConnected() ? "Joined" : "Disconnected",
+                 theApp->_zigbeeConnection.lastAssociationStatus(),
+                 flxXBee3::associationStatusToString(theApp->_zigbeeConnection.lastAssociationStatus()));
+        flxLog_I("IEEE 64-bit Address: %s", theApp->_zigbeeConnection.deviceAddress64());
+        flxLog_I("PAN ID: %s", theApp->_zigbeeConnection.panID().c_str());
+        flxLog_I("Channel Mask: %s", theApp->_zigbeeConnection.channelMask().c_str());
+        flxLog_I("Node Identifier: %s", theApp->_zigbeeConnection.nodeIdentifier().c_str());
+        flxLog_I("Destination Address: %s (%s)", theApp->_zigbeeConnection.destAddress().c_str(),
+                 theApp->_zigbeeConnection.broadcastMode() ? "Broadcast" : "Unicast");
+        flxLog_I("Encryption: %s", theApp->_zigbeeConnection.encryptionEnabled() ? "Enabled" : "Disabled");
+        flxLog_I("Shared UART with LoRaWAN: %s", flxZigBeeDigi::sharesLoRaWANSerial() ? "Yes (Serial1)" : "No");
+        return true;
+    }
+
+    //---------------------------------------------------------------------
+    bool zigbeeSetPanID(sfeIoTNodeLoRaWAN *theApp)
+    {
+        if (!theApp)
+            return false;
+
+        flxSerialField editor;
+        std::string val = theApp->_zigbeeConnection.panID();
+        Serial.printf("Enter ZigBee PAN ID (hex, 0 = join any): ");
+        if (!editor.editFieldString(val))
+            return false;
+        flxLog_N("");
+
+        val = flx_utils::strtrim(val);
+        uint64_t parsed = 0;
+        if (!flxXBee3::parseHexUInt64(val.c_str(), parsed))
+        {
+            flxLog_E(F("Invalid hex PAN ID: `%s`"), val.c_str());
+            return false;
+        }
+        theApp->_zigbeeConnection.panID = val;
+        flxLog_I("ZigBee PAN ID set to %s (save/restart to apply)", val.c_str());
+        return true;
+    }
+
+    //---------------------------------------------------------------------
+    bool zigbeeSetChannelMask(sfeIoTNodeLoRaWAN *theApp)
+    {
+        if (!theApp)
+            return false;
+
+        flxSerialField editor;
+        std::string val = theApp->_zigbeeConnection.channelMask();
+        Serial.printf("Enter ZigBee Channel Mask (16-bit hex, e.g. 7FFF): ");
+        if (!editor.editFieldString(val))
+            return false;
+        flxLog_N("");
+
+        val = flx_utils::strtrim(val);
+        uint16_t parsed = 0;
+        if (!flxXBee3::parseHexUInt16(val.c_str(), parsed))
+        {
+            flxLog_E(F("Invalid 16-bit hex Channel Mask: `%s`"), val.c_str());
+            return false;
+        }
+        theApp->_zigbeeConnection.channelMask = val;
+        flxLog_I("ZigBee Channel Mask set to %s (save/restart to apply)", val.c_str());
+        return true;
+    }
+
+    //---------------------------------------------------------------------
+    bool zigbeeSetDestAddress(sfeIoTNodeLoRaWAN *theApp)
+    {
+        if (!theApp)
+            return false;
+
+        flxSerialField editor;
+        std::string val = theApp->_zigbeeConnection.destAddress();
+        Serial.printf("Enter 64-bit Destination Address (hex, 0000000000000000=Coordinator, 000000000000FFFF=Broadcast): ");
+        if (!editor.editFieldString(val))
+            return false;
+        flxLog_N("");
+
+        val = flx_utils::strtrim(val);
+        if (val == "coordinator")
+            val = "0000000000000000";
+        else if (val == "broadcast")
+            val = "000000000000FFFF";
+
+        uint64_t parsed = 0;
+        if (!flxXBee3::parseHexUInt64(val.c_str(), parsed))
+        {
+            flxLog_E(F("Invalid 64-bit hex address: `%s`"), val.c_str());
+            return false;
+        }
+        theApp->_zigbeeConnection.destAddress = val;
+        theApp->_zigbeeConnection.broadcastMode = (parsed == flxXBee3::kBroadcastAddr64);
+        flxLog_I("ZigBee Destination Address set to %s", val.c_str());
+        return true;
+    }
+
+    //---------------------------------------------------------------------
+    bool zigbeeSetKeys(sfeIoTNodeLoRaWAN *theApp)
+    {
+        if (!theApp)
+            return false;
+
+        flxSerialField editor;
+        std::string nwkKey;
+        Serial.printf("Enter 128-bit Network Key (32 hex chars, empty to skip): ");
+        if (editor.editFieldString(nwkKey))
+        {
+            flxLog_N("");
+            nwkKey = flx_utils::strtrim(nwkKey);
+            if (!nwkKey.empty())
+            {
+                uint8_t tmp[16];
+                if (flxXBee3::parseHexString(nwkKey.c_str(), tmp, sizeof(tmp)) > 0)
+                {
+                    theApp->_zigbeeConnection.networkKey = nwkKey;
+                    flxLog_I(F("ZigBee Network Key updated"));
+                }
+                else
+                    flxLog_E(F("Invalid Network Key hex format"));
+            }
+        }
+
+        std::string lnkKey;
+        Serial.printf("Enter 128-bit Link Key (32 hex chars, empty to skip): ");
+        if (editor.editFieldString(lnkKey))
+        {
+            flxLog_N("");
+            lnkKey = flx_utils::strtrim(lnkKey);
+            if (!lnkKey.empty())
+            {
+                uint8_t tmp[16];
+                if (flxXBee3::parseHexString(lnkKey.c_str(), tmp, sizeof(tmp)) > 0)
+                {
+                    theApp->_zigbeeConnection.linkKey = lnkKey;
+                    flxLog_I(F("ZigBee Link Key updated"));
+                }
+                else
+                    flxLog_E(F("Invalid Link Key hex format"));
+            }
+        }
+        return true;
+    }
+
+    //---------------------------------------------------------------------
+    bool selectRadioTransport(sfeIoTNodeLoRaWAN *theApp)
+    {
+        if (!theApp)
+            return false;
+
+        flxLog_I("Current Radio Transport: '%s'", theApp->kRadioTransportNames[theApp->_radioTransport]);
+        flxSerialField editor;
+        std::string val;
+        Serial.printf("Select transport [lorawan / zigbee / both] (empty to keep): ");
+        if (!editor.editFieldString(val))
+            return false;
+        flxLog_N("");
+
+        val = flx_utils::strtrim(val);
+        if (val.empty())
+            return true;
+
+        if (val == "lorawan" || val == "0")
+            theApp->radioTransport = sfeIoTNodeLoRaWAN::kAppTransportLoRaWAN;
+        else if (val == "zigbee" || val == "1")
+            theApp->radioTransport = sfeIoTNodeLoRaWAN::kAppTransportZigBee;
+        else if (val == "both" || val == "2")
+            theApp->radioTransport = sfeIoTNodeLoRaWAN::kAppTransportBoth;
+        else
+        {
+            flxLog_E(F("Unknown transport: `%s` (use lorawan, zigbee, or both)"), val.c_str());
+            return false;
+        }
+
+        flxSettings.save(theApp, true);
+        flxLog_I("Radio Transport set to '%s'", theApp->kRadioTransportNames[theApp->_radioTransport]);
+        return true;
+    }
+#endif
+
     //---------------------------------------------------------------------
     // our command map - command name to callback method
     commandMap_t _commandMap = {
@@ -440,6 +627,14 @@ class sfeNLCommands
         {"uptime", &sfeNLCommands::outputUpTime},
         {"verbose", &sfeNLCommands::toggleVerboseOutput},
         {"lora-status", &sfeNLCommands::loraStatus},
+#if FLX_ZIGBEE_ENABLED
+        {"zigbee-status", &sfeNLCommands::zigbeeStatus},
+        {"zigbee-pan", &sfeNLCommands::zigbeeSetPanID},
+        {"zigbee-channel", &sfeNLCommands::zigbeeSetChannelMask},
+        {"zigbee-dest", &sfeNLCommands::zigbeeSetDestAddress},
+        {"zigbee-keys", &sfeNLCommands::zigbeeSetKeys},
+        {"transport", &sfeNLCommands::selectRadioTransport},
+#endif
         {"device-id", &sfeNLCommands::printDeviceID},
         {"version", &sfeNLCommands::printVersion},
         {"about", &sfeNLCommands::aboutDevice},

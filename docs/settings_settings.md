@@ -70,6 +70,10 @@ When enabled, verbose output is enabled. This value is ***disabled*** by default
 
 When selected, the system displays the ***About*** page for the application. This reflects the current status of system. This page is also displayed using the `!about` console command.
 
+#### Active Transport (Radio Transport)
+
+Selects the active telemetry radio transport: **LoRaWAN** (default), **ZigBee**, or **LoRaWAN + ZigBee**. When both modules share `Serial1` (default hardware socket), LoRaWAN and ZigBee are mutually exclusive at runtime; compile with `-DFLX_ZIGBEE_SERIAL=Serial2` to run both concurrently.
+
 ### LoRaWAN Network 
 
 The LoRaWAN Network page has the following settings:
@@ -107,6 +111,54 @@ Calls the *reset* function on the module.
 ### LoRaWAN Logger 
 
 This pages has no entires currently.
+
+### ZigBee Network
+
+Available when compiled with `FLX_ZIGBEE_ENABLED=1` (the default). Configures the Digi XBee3 ZigBee 3.0 module in API Mode 1 (`AP=1`):
+
+#### Enabled
+
+Enables or disables the ZigBee network connection. Disabled by default so LoRaWAN remains the out-of-the-box transport on `Serial1`.
+
+#### PAN ID
+
+Extended ZigBee PAN ID in hexadecimal (up to 64-bit / 16 hex characters). Set to `0` (default) to join any available ZigBee coordinator.
+
+#### Channel Mask
+
+16-bit hexadecimal scan mask (`SC`) selecting ZigBee 2.4 GHz channels 11–26. Default is `7FFF` (all standard channels).
+
+#### Node Identifier
+
+Human-readable ASCII identifier (`NI`, up to 20 characters). Default is `IoTNode`.
+
+#### Network Key
+
+Optional 128-bit ZigBee Network Key (`NK`, 32 hex characters). Stored as a secret (`flxPropertyRWSecureString`) and hidden when editing. Leave empty to obtain the network key automatically from the Trust Center.
+
+#### Link Key
+
+Optional 128-bit ZigBee Link Key (`KY`, 32 hex characters). Stored as a secret (`flxPropertyRWSecureString`). Leave empty to use the standard ZigBee 3.0 Trust Center Link Key.
+
+#### Destination Address
+
+64-bit IEEE destination address in hexadecimal. Default is `0000000000000000` (ZigBee Coordinator). Use `000000000000FFFF` for broadcast or the specific 64-bit address of a target router/coordinator.
+
+#### Encryption Enabled
+
+Enables (`EE=1`, default) or disables (`EE=0`) ZigBee 3.0 AES-128 encryption.
+
+#### Broadcast Mode
+
+When enabled, telemetry packets are transmitted to the ZigBee broadcast address (`000000000000FFFF`) instead of unicast to `Destination Address`. Default is disabled (unicast).
+
+#### Reset
+
+Performs a software reset (`FR`) and reconfigures the XBee3 ZigBee module from persisted Flux settings.
+
+### ZigBee Logger
+
+Handles tag+value sensor observation packing (84-byte payload buffer) over the active `ZigBee Network` transport. This page has no configurable entries currently.
 
 ### Logger
 

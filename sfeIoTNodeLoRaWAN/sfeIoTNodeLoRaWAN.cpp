@@ -79,7 +79,11 @@ static const uint8_t _app_jump[] = {104, 72, 67, 51,  74,  67,  108, 99, 104, 11
 //---------------------------------------------------------------------------
 //
 sfeIoTNodeLoRaWAN::sfeIoTNodeLoRaWAN()
-    : _logTypeSD{kAppLogTypeNone}, _logTypeSer{kAppLogTypeNone}, _opFlags{0}, _hasOnBoardFlashFS{false}
+    :
+#if FLX_ZIGBEE_ENABLED
+      _radioTransport{kAppTransportLoRaWAN},
+#endif
+      _logTypeSD{kAppLogTypeNone}, _logTypeSer{kAppLogTypeNone}, _opFlags{0}, _hasOnBoardFlashFS{false}
 {
     // Constructor
 }
@@ -231,6 +235,11 @@ void sfeIoTNodeLoRaWAN::onInit()
 
     enableSoilSensor.setTitle("Devices");
     flxRegister(enableSoilSensor, "Soil Moisture Sensor", "Enable GPIO attached Soil Moisture Sensor");
+#if FLX_ZIGBEE_ENABLED
+    radioTransport.setTitle("Radio Transport");
+    flxRegister(radioTransport, "Active Transport",
+                "Select radio transport (LoRaWAN, ZigBee, or both if on separate UARTs)");
+#endif
     // Advanced settings
     verboseDevNames.setTitle("Advanced");
     flxRegister(verboseDevNames, "Device Names", "Name always includes the device address");
@@ -281,6 +290,9 @@ void sfeIoTNodeLoRaWAN::onInit()
 
     // we don't want to start connecting to the LoRaWAN right away - the module needs to initialize
     _loraWANConnection.setDelayedStartup(true);
+#if FLX_ZIGBEE_ENABLED
+    _zigbeeConnection.setDelayedStartup(true);
+#endif
 
     setOpMode(kAppOpStartup);
     startupDelaySecs = theDelay;
@@ -314,6 +326,12 @@ bool sfeIoTNodeLoRaWAN::onSetup()
 
     // Event Callback for lorawan receive status
     flxRegisterEventCB(flxEvent::kLoRaWANReceivedMessage, this, &sfeIoTNodeLoRaWAN::onLoRaWANReceiveEvent);
+
+#if FLX_ZIGBEE_ENABLED
+    // Event Callbacks for ZigBee send/receive status
+    flxRegisterEventCB(flxEvent::kZigBeeSendStatus, this, &sfeIoTNodeLoRaWAN::onZigBeeSendEvent);
+    flxRegisterEventCB(flxEvent::kZigBeeReceivedMessage, this, &sfeIoTNodeLoRaWAN::onZigBeeReceiveEvent);
+#endif
 
     // for system reset event
     flxRegisterEventCB(flxEvent::kOnSystemReset, this, &sfeIoTNodeLoRaWAN::onSystemResetEvent);
@@ -370,6 +388,9 @@ bool sfeIoTNodeLoRaWAN::onSetup()
 
     // titles for menu arrangement
     _loraWANConnection.setTitle("LoRaWAN");
+#if FLX_ZIGBEE_ENABLED
+    _zigbeeConnection.setTitle("ZigBee");
+#endif
     _logger.setTitle("Logging");
     _sysSystem.setTitle("System");
 
@@ -448,6 +469,9 @@ bool sfeIoTNodeLoRaWAN::onStart()
             {
                 _logger.add(device);
                 _loraWANLogger.add(device);
+#if FLX_ZIGBEE_ENABLED
+                _zigbeeLogger.add(device);
+#endif
             }
         }
     }
@@ -471,16 +495,8 @@ bool sfeIoTNodeLoRaWAN::onStart()
         }
     }
 
-    // now load our LoRaWAN .. delay for the module to initialize
-    if (!_loraWANConnection.connect())
-    {
-        flxLog_N(" - connectivity not available");
-        // put the module in a reconnect state
-        _loraWANConnection.startReconnectMode();
-    }
-
-    // connect the LoRaWAN logger to the LoRaWAN object
-    _loraWANLogger.setLoRaWAN(&_loraWANConnection);
+    // Initialize and connect configured radio transport(s)
+    setupRadioTransports();
 
     // Display detailed app info
     displayAppStatus(true);
@@ -497,8 +513,12 @@ bool sfeIoTNodeLoRaWAN::onStart()
 
     sfeLED.off();
 
-    // trigger a log event if we are connected
-    if (_loraWANConnection.isConnected())
+    // trigger a log event if at least one transport is connected
+    bool anyConnected = _loraWANConnection.isConnected();
+#if FLX_ZIGBEE_ENABLED
+    anyConnected = anyConnected || _zigbeeConnection.isConnected();
+#endif
+    if (anyConnected)
         _timer.trigger();
     return true;
 }
@@ -638,12 +658,18 @@ void sfeIoTNodeLoRaWAN::set_soil_enabled(bool enable)
         else
             flux.add(_soilSensor);
         _loraWANLogger.add(_soilSensor);
+#if FLX_ZIGBEE_ENABLED
+        _zigbeeLogger.add(_soilSensor);
+#endif
         _logger.add(_soilSensor);
     }
     else
     {
         flux.remove(_soilSensor);
         _loraWANLogger.remove(_soilSensor);
+#if FLX_ZIGBEE_ENABLED
+        _zigbeeLogger.remove(_soilSensor);
+#endif
         _logger.remove(_soilSensor);
     }
 
@@ -763,6 +789,9 @@ void sfeIoTNodeLoRaWAN::onLogEvent(void)
     // Log data - triggered from an event
     _logger.logObservation();
     _loraWANLogger.logObservation();
+#if FLX_ZIGBEE_ENABLED
+    _zigbeeLogger.logObservation();
+#endif
 }
 //---------------------------------------------------------------------------
 // for qwiic button events
@@ -779,6 +808,49 @@ void sfeIoTNodeLoRaWAN::onLoRaWANSendEvent(bool bOkay)
     else
         sfeLED.flash(sfeLED.Red);
 }
+
+#if FLX_ZIGBEE_ENABLED
+uint8_t sfeIoTNodeLoRaWAN::get_radioTransport(void)
+{
+    return _radioTransport;
+}
+
+void sfeIoTNodeLoRaWAN::set_radioTransport(uint8_t transport)
+{
+    if (transport > kAppTransportBoth)
+        return;
+
+    if (transport == _radioTransport)
+        return;
+
+    _radioTransport = transport;
+
+    // During startup, setupRadioTransports() will apply the restored value in onStart()
+    if (inOpMode(kAppOpStartup))
+        return;
+
+    if (transport == kAppTransportBoth && flxZigBeeDigi::sharesLoRaWANSerial())
+    {
+        flxLog_W(F("Serial1 is shared between LoRaWAN and ZigBee; concurrent mode requires -DFLX_ZIGBEE_SERIAL=Serial2"));
+    }
+
+    setupRadioTransports();
+}
+
+void sfeIoTNodeLoRaWAN::onZigBeeSendEvent(bool bOkay)
+{
+    if (bOkay)
+        sfeLED.flash(sfeLED.Green);
+    else
+        sfeLED.flash(sfeLED.Red);
+}
+
+void sfeIoTNodeLoRaWAN::onZigBeeReceiveEvent(uint32_t data)
+{
+    // Reuse the same 4-byte LED command protocol as LoRaWAN downlinks
+    onLoRaWANReceiveEvent(data);
+}
+#endif
 
 void sfeIoTNodeLoRaWAN::onSystemResetEvent(void)
 {

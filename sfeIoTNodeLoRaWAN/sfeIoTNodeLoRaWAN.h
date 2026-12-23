@@ -19,7 +19,12 @@
 
 #include "flxLoRaWANDigi.h"
 #include "flxLoRaWANLogger.h"
+#include "sfeNLBoard.h"
 #include "sfeNLButton.h"
+#if FLX_ZIGBEE_ENABLED
+#include "flxZigBeeDigi.h"
+#include "flxZigBeeLogger.h"
+#endif
 #include <Flux/flxDevMAX17048.h>
 #include <Flux/flxDevSoilMoisture.h>
 #include <Flux/flxFSSDCard.h>
@@ -82,6 +87,18 @@ class sfeIoTNodeLoRaWAN : public flxApplication
 
     static constexpr const char *kLogFormatNames[] = {"Disabled", "CSV Format", "JSON Format"};
 
+#if FLX_ZIGBEE_ENABLED
+    static constexpr uint8_t kAppTransportLoRaWAN = 0x0;
+    static constexpr uint8_t kAppTransportZigBee = 0x1;
+    static constexpr uint8_t kAppTransportBoth = 0x2;
+
+    static constexpr const char *kRadioTransportNames[] = {"LoRaWAN", "ZigBee", "LoRaWAN + ZigBee"};
+
+    uint8_t _radioTransport;
+    uint8_t get_radioTransport(void);
+    void set_radioTransport(uint8_t transport);
+#endif
+
     //---------------------------------------------------------------------------
     uint8_t get_logTypeSD(void);
 
@@ -137,6 +154,10 @@ class sfeIoTNodeLoRaWAN : public flxApplication
     void onFirmwareLoad(bool bLoading);
     void onLoRaWANSendEvent(bool);
     void onLoRaWANReceiveEvent(uint32_t);
+#if FLX_ZIGBEE_ENABLED
+    void onZigBeeSendEvent(bool);
+    void onZigBeeReceiveEvent(uint32_t);
+#endif
 
     // support for onInit
     void onInitStartupCommands(uint32_t);
@@ -200,6 +221,15 @@ class sfeIoTNodeLoRaWAN : public flxApplication
     flxPropertyRWBool<sfeIoTNodeLoRaWAN, &sfeIoTNodeLoRaWAN::get_soil_enabled, &sfeIoTNodeLoRaWAN::set_soil_enabled>
         enableSoilSensor = {false};
 
+#if FLX_ZIGBEE_ENABLED
+    flxPropertyRWUInt8<sfeIoTNodeLoRaWAN, &sfeIoTNodeLoRaWAN::get_radioTransport,
+                       &sfeIoTNodeLoRaWAN::set_radioTransport>
+        radioTransport = {kAppTransportLoRaWAN,
+                          {{kRadioTransportNames[kAppTransportLoRaWAN], kAppTransportLoRaWAN},
+                           {kRadioTransportNames[kAppTransportZigBee], kAppTransportZigBee},
+                           {kRadioTransportNames[kAppTransportBoth], kAppTransportBoth}}};
+#endif
+
   private:
     friend class sfeNLCommands;
     void _displayAboutObjHelper(char, const char *, bool);
@@ -223,10 +253,17 @@ class sfeIoTNodeLoRaWAN : public flxApplication
     void setupENS160(void);
     bool setupSDCard(void);
     bool checkOnBoardFS(void);
+    void setupRadioTransports(void);
 
     // Our LoRaWAN network/connection object
     flxLoRaWANDigi _loraWANConnection;
     flxLoRaWANLogger _loraWANLogger;
+
+#if FLX_ZIGBEE_ENABLED
+    // Our ZigBee network/connection object
+    flxZigBeeDigi _zigbeeConnection;
+    flxZigBeeLogger _zigbeeLogger;
+#endif
 
     // Our logger
     flxLogger _logger;

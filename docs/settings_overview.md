@@ -51,6 +51,8 @@ Properties can also have a specific set of valid values available. The following
 
 ![Valid Values](assets/img/settings_entry_select.png)
 
+Similarly, the **Active Transport** property under **Application Settings > Radio Transport** lets you choose between `LoRaWAN`, `ZigBee`, and `LoRaWAN + ZigBee` (concurrent dual-radio mode requires compiling with `-DFLX_ZIGBEE_SERIAL=Serial2`; on the default shared `Serial1` UART, LoRaWAN and ZigBee are mutually exclusive at runtime).
+
 ## Functions
 
 Functions represent an action that is performed when selected and executed. When a function is selected, the user is always presented with a prompt. The prompt can be a simple "Yes/No" confirmation or or a specific value to pass to the function.
