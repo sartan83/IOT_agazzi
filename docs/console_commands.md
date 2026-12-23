@@ -24,6 +24,12 @@ The following commands are available:
 |<nobr>!heap</nobr>|Outputs the current statistics of the system heap memory|
 |<nobr>!log-now</nobr>|Trigger a data logging event|
 |<nobr>!lora-status</nobr>|Display the status and settings of the LoRaWAN|
+|<nobr>!zigbee-status</nobr>|Display the status, IEEE 64-bit address, PAN ID, channel mask, and destination of the ZigBee transport|
+|<nobr>!zigbee-pan</nobr>|Interactively set the ZigBee Extended PAN ID (hex, `0` = join any)|
+|<nobr>!zigbee-channel</nobr>|Interactively set the ZigBee 16-bit channel scan mask (hex, e.g. `7FFF`)|
+|<nobr>!zigbee-dest</nobr>|Interactively set the 64-bit ZigBee destination address (hex, `coordinator`, or `broadcast`)|
+|<nobr>!zigbee-keys</nobr>|Interactively set the 128-bit ZigBee Network Key (`NK`) and/or Link Key (`KY`)|
+|<nobr>!transport</nobr>|Show or switch the active radio transport (`lorawan`, `zigbee`, or `both`)|
 |<nobr>!about</nobr>|Outputs the full *About* page of the Node Board|
 |<nobr>!version</nobr>|Outputs the firmware version|
 |<nobr>!help</nobr>|Outputs the available *!* commands|

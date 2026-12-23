@@ -91,6 +91,25 @@ void sfeIoTNodeLoRaWAN::displayAppStatus(bool useInfo)
              _loraWANConnection.kLoRaWANClasses[_loraWANConnection.loraWANClass()]);
     flxLog__(logLevel, "%cOperating Region: '%s'", pre_ch, _loraWANConnection.getRegionName());
 
+#if FLX_ZIGBEE_ENABLED
+    flxLog_N("");
+    if (!useInfo)
+    {
+        flxSerial.textToWhite();
+        flxLog_N("    ZigBee:");
+        flxSerial.textToNormal();
+    }
+    flxLog__(logLevel, "%cActive Radio Transport: %s", pre_ch, kRadioTransportNames[_radioTransport]);
+    flxLog__(logLevel, "%cStatus: %s", pre_ch, _zigbeeConnection.isConnected() ? "Joined" : "Disconnected");
+    flxLog__(logLevel, "%cIEEE 64-bit Address: %s", pre_ch, _zigbeeConnection.deviceAddress64());
+    flxLog__(logLevel, "%cPAN ID: %s", pre_ch, _zigbeeConnection.panID().c_str());
+    flxLog__(logLevel, "%cChannel Mask: %s", pre_ch, _zigbeeConnection.channelMask().c_str());
+    flxLog__(logLevel, "%cNode Identifier: %s", pre_ch, _zigbeeConnection.nodeIdentifier().c_str());
+    flxLog__(logLevel, "%cDestination Address: %s (%s)", pre_ch, _zigbeeConnection.destAddress().c_str(),
+             _zigbeeConnection.broadcastMode() ? "Broadcast" : "Unicast");
+    flxLog__(logLevel, "%cEncryption: %s", pre_ch, _zigbeeConnection.encryptionEnabled() ? "Enabled" : "Disabled");
+#endif
+
     flxLog_N("");
     if (!useInfo)
     {

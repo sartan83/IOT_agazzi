@@ -253,6 +253,7 @@ nav:
     - Device Settings: settings_devices.md
   - Advanced:
     - Data Encoding: data_encoding.md
+    - ZigBee Transport: zigbee_architecture.md
     - Console Commands: console_commands.md
     - Verbose Output: verbose_output.md
   - Support:

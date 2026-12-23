@@ -12,6 +12,7 @@
 
 // Header file for the Digi LoRaWAN communication connection - works with the XBee LR module
 
+#include "flxRadioTransport.h"
 #include <Flux/flxCoreJobs.h>
 #include <Flux/flxFlux.h>
 
@@ -25,7 +26,7 @@ flxDefineEventID(kLoRaWANReceivedMessage);
 // Our Development App EUI
 #define kDevelopmentAppEUI "37D56A3F6CDCF0A5"
 
-class flxLoRaWANDigi : public flxActionType<flxLoRaWANDigi>
+class flxLoRaWANDigi : public flxActionType<flxLoRaWANDigi>, public flxRadioTransport
 {
   private:
     void set_isEnabled(bool bEnabled);
@@ -106,10 +107,10 @@ class flxLoRaWANDigi : public flxActionType<flxLoRaWANDigi>
     // input params/functions
     flxParameterInVoid<flxLoRaWANDigi, &flxLoRaWANDigi::reset_module> resetModule;
 
-    bool connect(void);
-    void disconnect(void);
+    bool connect(void) override;
+    void disconnect(void) override;
 
-    bool isConnected();
+    bool isConnected() override;
 
     bool initialize(void);
 
@@ -127,17 +128,21 @@ class flxLoRaWANDigi : public flxActionType<flxLoRaWANDigi>
     }
 
     // methods to send data to the LoRaWAN module - based on data size.
-    bool sendData(uint8_t tag, bool data);
-    bool sendData(uint8_t tag, int8_t data);
-    bool sendData(uint8_t tag, int16_t data);
-    bool sendData(uint8_t tag, int32_t data);
-    bool sendData(uint8_t tag, uint8_t data);
-    bool sendData(uint8_t tag, uint16_t data);
-    bool sendData(uint8_t tag, uint32_t data);
-    bool sendData(uint8_t tag, float data);
-    bool sendData(uint8_t tag, float data[2]);
-    bool sendData(uint8_t tag, const uint8_t *data, size_t len);
-    bool flushBuffer(void);
+    bool sendData(uint8_t tag, bool data) override;
+    bool sendData(uint8_t tag, int8_t data) override;
+    bool sendData(uint8_t tag, int16_t data) override;
+    bool sendData(uint8_t tag, int32_t data) override;
+    bool sendData(uint8_t tag, uint8_t data) override;
+    bool sendData(uint8_t tag, uint16_t data) override;
+    bool sendData(uint8_t tag, uint32_t data) override;
+    bool sendData(uint8_t tag, float data) override;
+    bool sendData(uint8_t tag, float data[2]) override;
+    bool sendData(uint8_t tag, const uint8_t *data, size_t len) override;
+    bool flushBuffer(void) override;
+    size_t maxPayloadSize(void) const override
+    {
+        return kLoRaBufferLen;
+    }
 
     static constexpr const char *kLoRaWANClasses[3] = {"A", "B", "C"};
     static constexpr const char *kLoRaWANRegionNames[2] = {"US915", "EU868"};

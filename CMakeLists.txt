@@ -21,6 +21,11 @@ flux_sdk_set_project_directory(.)
 # The node board is rp silicon
 flux_sdk_set_platform(platform_rpi)
 
+# ZigBee transport uses the built-in zero-dependency XBee3 API Mode 1 driver
+# (sfeIoTNodeLoRaWAN/flxXBee3ZigBeeDriver.{h,cpp}) and requires no additional Flux SDK
+# modules or external Arduino libraries. Conditional compilation is controlled via
+# -DFLX_ZIGBEE_ENABLED=1 (default) and -DFLX_ZIGBEE_SERIAL=Serial1|Serial2.
+
 # what modules/components of the SDK are we using
 flux_sdk_add_module(
     flux_base

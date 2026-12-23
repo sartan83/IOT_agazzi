@@ -19,6 +19,10 @@ The SparkFun IoT Node - LoRaWAN board and firmware are designed to enable postin
 
 The IoT Node - LoRaWAN firmware is highly configurable via an easily to use serial interface. Simply plug in a USB C cable and open a terminal at 115200 Kbps. By default the logging output is automatically streamed to the serial terminal - pressing any key will bring up the menu system. 
 
+### Native ZigBee 3.0 Transport
+
+In addition to Digi XBee LR / LoRaWAN, this firmware supports a configurable native **ZigBee 3.0** transport for Digi XBee3 modules (`AP=1` API Mode 1) reusing the exact same tag+value sensor encoding with an 84-byte RF payload buffer. Select the active transport (`LoRaWAN`, `ZigBee`, or `LoRaWAN + ZigBee` when compiled with `-DFLX_ZIGBEE_SERIAL=Serial2`) via the serial settings menu or `!transport` console command. See `docs/zigbee_architecture.md` for architecture, UART coexistence, and coordinator setup details.
+
 Details are outlined in [IoT Node - LoRaWAN Documentation](https://docs.sparkfun.com/sfe-iot-node-lorawan).
 
 
